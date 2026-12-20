@@ -19,16 +19,24 @@ template with the JavaScript SDK
   devices**: the user creates them from the Gladys Discovery screen.
 - Each **zone** (`az_zone`) exposes these features:
 
-  | Feature          | Category / type                           | Mapping                                         |
-  | ---------------- | ----------------------------------------- | ----------------------------------------------- |
-  | Power            | `air-conditioning` / `binary`             | Airzone `power`                                 |
-  | Mode             | `air-conditioning` / `mode`               | Airzone `mode` (cool / heat / fan / dry / auto) |
-  | Temperature      | `air-conditioning` / `target-temperature` | Airzone `setpoint`, bounded by the zone range   |
-  | Room temperature | `temperature-sensor` / `decimal`          | Airzone `local_temp` (read-only, history kept)  |
-  | Humidity         | `humidity-sensor` / `decimal`             | Airzone `humidity` (read-only, history kept)    |
+  | Feature          | Category / type                           | Mapping                                                                                                |
+  | ---------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+  | Power            | `air-conditioning` / `binary`             | Airzone `power`                                                                                        |
+  | Mode             | `air-conditioning` / `mode`               | Airzone `mode` (cool / heat / fan / dry / auto)                                                        |
+  | Temperature      | `air-conditioning` / `target-temperature` | Airzone `setpoint`, bounded by the zone range                                                          |
+  | Room temperature | `temperature-sensor` / `decimal`          | Airzone `local_temp` (read-only, history kept)                                                         |
+  | Humidity         | `humidity-sensor` / `decimal`             | Airzone `humidity` (read-only, history kept)                                                           |
+  | Operating state  | `thermostat` / `operating-state`          | Airzone `air_active` / `rad_active` (local: `air_demand`…), 0 idle / 1 heating / 2 cooling (read-only) |
 
   The **Mode** feature is exposed only on the master zone (the one that reports
   `mode_available`).
+
+- A dashboard **widget** `thermostat` (Gladys >= 5.2) shows one zone like a
+  thermostat card: setpoint gauge colored by the activity, room temperature and
+  humidity (live tiles bound to the features), activity / mode / power rows, and
+  − / + / power / mode buttons (mode on the master zone only). The rows come
+  from the last poll, kept in memory (`src/widgets/zoneState.js`): a change
+  nudges the open widgets with `requestWidgetRefresh`.
 
 - Each **air-quality sensor** (`az_airqsensor`) is published as its own device
   with these read-only sensors (history kept):
@@ -71,6 +79,9 @@ template with the JavaScript SDK
 │  ├─ devices/zone.js                # zone device type (features, poll, commands)
 │  ├─ devices/zoneLocal.js           # local API <-> Gladys states of a zone
 │  ├─ devices/airQualitySensor.js    # air-quality sensor device type
+│  ├─ devices/activity.js            # zone activity (hvac_action) + operating state
+│  ├─ widgets/thermostat.js          # dashboard widget "Airzone thermostat"
+│  ├─ widgets/zoneState.js           # last polled state of every zone (for the widget)
 │  ├─ constants.js                   # Airzone constants (+ AC modes, poll frequency)
 │  └─ config.js                      # config defaults + normalization
 ├─ test/                             # node:test unit + end-to-end tests
