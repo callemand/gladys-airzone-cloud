@@ -18,6 +18,7 @@ import {
   AIRZONE_LOCAL_UNITS,
   FEATURE_CODES,
 } from '../constants.js';
+import { toOperatingState } from './activity.js';
 
 // Local operation mode <-> Gladys AC_MODE. STOP is power off, not a mode, and
 // AUX_HEATING is reported as plain heating (Gladys has no separate mode for it).
@@ -140,6 +141,11 @@ export function buildLocalPollStates(ids, status) {
     });
   }
 
+  states.push({
+    device_feature_external_id: ids.feature(FEATURE_CODES.OPERATING_STATE),
+    state: toOperatingState(readLocalZoneSnapshot(status)),
+  });
+
   return states.filter((state) => state.state !== null && state.state !== undefined);
 }
 
@@ -167,4 +173,43 @@ export function buildLocalSetChange(featureCode, value, status) {
     default:
       return null;
   }
+}
+
+/**
+ * Read the thermostat snapshot of a zone from a LOCAL API status (same shape
+ * as readZoneSnapshot in zone.js). The local API reports the demand per stage:
+ * `air_demand`, `floor_demand`, and on some firmwares `heat_demand` /
+ * `cold_demand`.
+ * @param {object} status local zone status
+ * @returns {object} the snapshot
+ */
+export function readLocalZoneSnapshot(status) {
+  const raw = status || {};
+  const mode = MODES_LOCAL_TO_GLADYS[toNumber(raw[AIRZONE_LOCAL_FIELD.MODE])];
+  const demandFields = ['air_demand', 'floor_demand', 'heat_demand', 'cold_demand'].filter(
+    (field) => field in raw,
+  );
+  const step = toNumber(raw.temp_step);
+  return {
+    power: Boolean(toNumber(raw[AIRZONE_LOCAL_FIELD.ON])),
+    mode: mode === undefined ? null : mode,
+    controlsMode: controlsMode(raw),
+    availableModes: controlsMode(raw)
+      ? [
+          ...new Set(
+            raw[AIRZONE_LOCAL_FIELD.MODES]
+              .map((code) => MODES_LOCAL_TO_GLADYS[toNumber(code)])
+              .filter((value) => value !== undefined),
+          ),
+        ]
+      : null,
+    demand:
+      demandFields.length > 0 ? demandFields.some((field) => Boolean(toNumber(raw[field]))) : null,
+    setpoint: readTemperature(raw, AIRZONE_LOCAL_FIELD.SET_POINT),
+    roomTemperature: readTemperature(raw, AIRZONE_LOCAL_FIELD.ROOM_TEMP),
+    humidity: toNumber(raw[AIRZONE_LOCAL_FIELD.HUMIDITY]),
+    min: readTemperature(raw, AIRZONE_LOCAL_FIELD.MIN_TEMP),
+    max: readTemperature(raw, AIRZONE_LOCAL_FIELD.MAX_TEMP),
+    step: step !== null && step > 0 ? step : null,
+  };
 }

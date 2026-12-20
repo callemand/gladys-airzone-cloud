@@ -136,6 +136,8 @@ export const FEATURE_CODES = {
   TEMPERATURE: 'temperature',
   ROOM_TEMPERATURE: 'room-temperature',
   HUMIDITY: 'humidity',
+  // Read-only: idle / heating / cooling, for the Gladys thermostat card.
+  OPERATING_STATE: 'operating-state',
   // Air-quality sensor (az_airqsensor) features.
   CO2: 'co2',
   PM25: 'pm25',

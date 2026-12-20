@@ -13,7 +13,26 @@ fonctionnalités suivantes :
 - **Mode** — climatisation, chauffage, ventilation, déshumidification ou auto (sur la zone maître uniquement) ;
 - **Température** — la température de consigne, dans les bornes min/max de la zone ;
 - **Température ambiante** — la température mesurée dans la zone (lecture seule) ;
-- **Humidité** — l'humidité relative mesurée dans la zone (lecture seule).
+- **Humidité** — l'humidité relative mesurée dans la zone (lecture seule) ;
+- **État de fonctionnement** — en attente, chauffe ou refroidit, selon que la
+  zone demande de l'air ou non (lecture seule). À choisir comme « état » d'un
+  thermostat externe dans l'intégration Thermostat de Gladys : sa carte
+  s'allume quand la zone est active.
+
+## Widget « Thermostat Airzone »
+
+L'intégration ajoute un widget de tableau de bord (Gladys 5.2 minimum). Dans
+le tableau de bord, cliquez sur **Modifier**, ajoutez le widget **Thermostat
+Airzone** et choisissez la zone. Il affiche :
+
+- la consigne sur une jauge, colorée selon l'activité (orange quand la zone
+  chauffe, bleu quand elle refroidit), la température et l'humidité de la
+  zone, en temps réel ;
+- l'activité de la zone (chauffe, refroidit, ventile, déshumidifie, en
+  attente, arrêtée), le mode du système et l'état marche/arrêt — y compris
+  sur les zones qui ne sont pas maîtres ;
+- des boutons pour baisser ou monter la consigne d'un pas, allumer ou éteindre
+  la zone, et, sur la zone maître uniquement, changer le mode.
 
 Si votre installation comprend un capteur de qualité d'air Airzone, il est
 publié comme un device dédié exposant température, humidité, CO2, PM2.5, PM10,

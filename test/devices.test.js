@@ -35,7 +35,7 @@ test('buildDiscoveredDevices converts a zone', () => {
   assert.equal(device.model, 'ws_az');
   assert.equal(device.poll_frequency, 60000);
   assert.equal(device.should_poll, true);
-  assert.equal(device.features.length, 5);
+  assert.equal(device.features.length, 6);
   // The system/zone numbers are stored: they are the local API address.
   assert.deepEqual(device.params, [
     { name: 'installationId', value: 'install-1' },

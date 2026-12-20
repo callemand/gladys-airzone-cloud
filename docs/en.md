@@ -12,7 +12,24 @@ Once configured, every zone of your Airzone Cloud account appears in the Gladys
 - **Mode** — cooling, heating, fan, drying or auto (on the master zone only);
 - **Temperature** — the target temperature, within the min/max bounds of the zone;
 - **Room temperature** — the current temperature measured in the zone (read-only);
-- **Humidity** — the relative humidity measured in the zone (read-only).
+- **Humidity** — the relative humidity measured in the zone (read-only);
+- **Operating state** — idle, heating or cooling, whether the zone is calling
+  for air or not (read-only). Pick it as the "state" of an external thermostat
+  in the Gladys Thermostat integration: its card lights up when the zone is
+  active.
+
+## "Airzone thermostat" widget
+
+The integration adds a dashboard widget (Gladys 5.2 or later). On the
+dashboard, click **Edit**, add the **Airzone thermostat** widget and pick the
+zone. It shows:
+
+- the setpoint on a gauge, colored by the activity (orange when the zone heats,
+  blue when it cools), the zone temperature and humidity, live;
+- the zone activity (heating, cooling, fan, drying, idle, off), the system mode
+  and the power state — on the zones that are not the master one too;
+- buttons to lower or raise the setpoint by one step, turn the zone on or off
+  and, on the master zone only, change the mode.
 
 If your installation includes an Airzone air-quality sensor, it is published as
 its own device exposing temperature, humidity, CO2, PM2.5, PM10, TVOC, pressure

@@ -39,7 +39,7 @@ test('getTemperature reads the celsius value of an Airzone temperature object', 
 
 test('buildZoneFeatures exposes power, mode, temperatures and humidity for a master zone', () => {
   const features = buildZoneFeatures(ids, { ...ZONE_DEVICE, status: ZONE_STATUS });
-  assert.equal(features.length, 5);
+  assert.equal(features.length, 6);
 
   assert.deepEqual(
     features.map((f) => ({ external_id: f.external_id, category: f.category, type: f.type })),
@@ -60,6 +60,11 @@ test('buildZoneFeatures exposes power, mode, temperatures and humidity for a mas
         external_id: `${EXTERNAL_ID}:humidity`,
         category: 'humidity-sensor',
         type: 'decimal',
+      },
+      {
+        external_id: `${EXTERNAL_ID}:operating-state`,
+        category: 'thermostat',
+        type: 'operating-state',
       },
     ],
   );
@@ -89,6 +94,7 @@ test('buildZoneFeatures omits the Mode feature on a non-master zone (keeps humid
       `${EXTERNAL_ID}:temperature`,
       `${EXTERNAL_ID}:room-temperature`,
       `${EXTERNAL_ID}:humidity`,
+      `${EXTERNAL_ID}:operating-state`,
     ],
   );
   // Cooling mode -> bounds come from range_sp_cool_air_*.
@@ -138,12 +144,28 @@ test('buildPollStates on a non-master zone omits the mode state', () => {
     { device_feature_external_id: `${EXTERNAL_ID}:temperature`, state: 25 },
     { device_feature_external_id: `${EXTERNAL_ID}:room-temperature`, state: 24.2 },
     { device_feature_external_id: `${EXTERNAL_ID}:humidity`, state: 55 },
+    // power off: nothing runs
+    { device_feature_external_id: `${EXTERNAL_ID}:operating-state`, state: 0 },
   ]);
 });
 
 test('buildPollStates skips power off and unknown mode / missing values', () => {
   const states = buildPollStates(ids, { power: false, mode: 99, mode_available: [2, 3] });
-  assert.deepEqual(states, [{ device_feature_external_id: `${EXTERNAL_ID}:power`, state: 0 }]);
+  assert.deepEqual(states, [
+    { device_feature_external_id: `${EXTERNAL_ID}:power`, state: 0 },
+    { device_feature_external_id: `${EXTERNAL_ID}:operating-state`, state: 0 },
+  ]);
+});
+
+test('buildPollStates publishes the operating state from air_active', () => {
+  const stateOf = (status) =>
+    buildPollStates(ids, status).find((s) =>
+      s.device_feature_external_id.endsWith(':operating-state'),
+    )?.state;
+  assert.equal(stateOf({ ...ZONE_STATUS, air_active: true }), 1); // heating
+  assert.equal(stateOf({ ...ZONE_STATUS, air_active: null }), 0); // idle
+  assert.equal(stateOf({ ...ZONE_STATUS, mode: 2, air_active: true }), 2); // cooling
+  assert.equal(stateOf(ZONE_STATUS), undefined); // demand unknown: nothing published
 });
 
 test('buildSetZoneChange maps Gladys commands to Airzone changes', () => {

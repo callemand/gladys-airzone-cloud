@@ -36,7 +36,7 @@ test('buildLocalPollStates exposes no mode on a zone that does not control it', 
   });
   assert.deepEqual(
     states.map((s) => s.device_feature_external_id.split(':').pop()),
-    ['power', 'temperature', 'room-temperature', 'humidity'],
+    ['power', 'temperature', 'room-temperature', 'humidity', 'operating-state'],
   );
   assert.equal(states[0].state, 0);
 });
@@ -60,7 +60,10 @@ test('buildLocalPollStates maps every local mode code', () => {
 
 test('buildLocalPollStates skips the values the zone does not report', () => {
   const states = buildLocalPollStates(ids, { systemID: 1, zoneID: 3, on: 0 });
-  assert.deepEqual(states, [{ device_feature_external_id: ids.feature('power'), state: 0 }]);
+  assert.deepEqual(states, [
+    { device_feature_external_id: ids.feature('power'), state: 0 },
+    { device_feature_external_id: ids.feature('operating-state'), state: 0 },
+  ]);
 });
 
 test('a Fahrenheit installation is converted to Celsius', () => {

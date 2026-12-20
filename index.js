@@ -29,6 +29,8 @@ import {
   findTypeByDevice,
 } from './src/devices/index.js';
 import { getInstallationId } from './src/devices/common.js';
+import { registerThermostatWidget, THERMOSTAT_WIDGET_KEY } from './src/widgets/thermostat.js';
+import { onZoneChange } from './src/widgets/zoneState.js';
 
 const gladys = new GladysIntegration();
 
@@ -367,6 +369,40 @@ gladys.onPoll(async (device) => {
     logger.error(`onPoll ${device.external_id} failed: ${describeError(err)}`);
     await reportDeviceTransport(device, err);
     throw err;
+  }
+});
+
+// --- Dashboard widget: Airzone thermostat ------------------------------------
+// The widget buttons go through the same command path as a Gladys onSetValue
+// (local API first, cloud as a fallback), then publish the new state right
+// away so the live tiles move without waiting for the next poll.
+registerThermostatWidget(gladys, {
+  setFeature: async (device, featureCode, value) => {
+    if (!airzone.isLoggedIn()) {
+      await connectToAirzone();
+    }
+    const { type, deviceId } = findTypeByDevice(gladys, device);
+    const feature = { external_id: `${device.external_id}:${featureCode}` };
+    logger.info(`widget -> ${feature.external_id} = ${value}`);
+    await type.onSetValue(gladys, {
+      device,
+      deviceId,
+      installationId: getInstallationId(device),
+      feature,
+      value,
+      config,
+    });
+    await gladys.publishState(feature.external_id, value);
+  },
+});
+
+// A poll changed what the widget shows (activity, mode, power, setpoint): ask
+// the open dashboards to re-pull it (rate-limited core-side to 1 per 10 s).
+onZoneChange(() => {
+  try {
+    gladys.requestWidgetRefresh(THERMOSTAT_WIDGET_KEY);
+  } catch (err) {
+    logger.debug(`Widget refresh not sent: ${err.message}`);
   }
 });
 
