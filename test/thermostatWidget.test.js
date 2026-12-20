@@ -133,9 +133,19 @@ test('content fits the Gladys widget vocabulary and budget', () => {
       ['Zone', 'Allumée'],
     ],
   );
-  // the slave zone also gets the Mode button: it is routed to the master zone
+  assert.ok(master.components.some((c) => c.type === 'button' && c.action?.key === 'mode'));
+  // − / + show their icon only
+  const steps = master.components.filter((c) => c.action?.key?.startsWith('setpoint_'));
+  assert.deepEqual(
+    steps.map((c) => [c.icon, c.label]),
+    [
+      ['minus', '\u200B'],
+      ['plus', '\u200B'],
+    ],
+  );
+  // no Mode button on a zone that is not the master one
   const slave = buildThermostatContent({ settings: { zone: SLAVE.external_id }, language: 'fr' });
-  assert.ok(slave.components.some((c) => c.type === 'button' && c.action?.key === 'mode'));
+  assert.ok(!slave.components.some((c) => c.type === 'button' && c.action?.key === 'mode'));
   assert.equal(slave.components.find((c) => c.type === 'status').items[0].value, 'Arrêtée');
 });
 
@@ -157,19 +167,24 @@ test('widget actions send commands and update the zone', async () => {
 
   await handlers.action('setpoint_up', {}, { settings: { zone: SLAVE.external_id } });
   await handlers.action('power', {}, { settings: { zone: SLAVE.external_id } });
+  // the mode is only changed from the master zone
+  await assert.rejects(
+    handlers.action('mode', {}, { settings: { zone: SLAVE.external_id }, values: { mode: '2' } }),
+  );
   await handlers.action(
     'mode',
     {},
-    { settings: { zone: SLAVE.external_id }, values: { mode: '2' } },
+    { settings: { zone: MASTER.external_id }, values: { mode: '1' } },
   );
 
   assert.deepEqual(sent, [
     [SLAVE.external_id, 'temperature', 25.5],
     [SLAVE.external_id, 'power', 0],
-    [MASTER.external_id, 'mode', AC_MODE.HEATING],
+    [MASTER.external_id, 'mode', AC_MODE.COOLING],
   ]);
   assert.equal(getZone(SLAVE.external_id).power, false);
-  assert.equal(getZone(SLAVE.external_id).mode, AC_MODE.HEATING);
+  // the new system mode reaches the other zones of the system
+  assert.equal(getZone(SLAVE.external_id).mode, AC_MODE.COOLING);
   assert.ok(nudges >= 3);
   await assert.rejects(
     handlers.action('mode', {}, { settings: { zone: MASTER.external_id }, values: { mode: '0' } }),

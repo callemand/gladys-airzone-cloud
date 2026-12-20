@@ -207,6 +207,7 @@ test('the integration discovers, polls and controls Airzone zones', async (t) =>
         `ext:${SELECTOR}:zone:zone-1:temperature`,
         `ext:${SELECTOR}:zone:zone-1:room-temperature`,
         `ext:${SELECTOR}:zone:zone-1:humidity`,
+        `ext:${SELECTOR}:zone:zone-1:operating-state`,
       ],
     );
 

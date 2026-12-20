@@ -18,6 +18,7 @@ import {
   AIRZONE_LOCAL_UNITS,
   FEATURE_CODES,
 } from '../constants.js';
+import { toOperatingState } from './activity.js';
 
 // Local operation mode <-> Gladys AC_MODE. STOP is power off, not a mode, and
 // AUX_HEATING is reported as plain heating (Gladys has no separate mode for it).
@@ -139,6 +140,11 @@ export function buildLocalPollStates(ids, status) {
       state: mode === undefined ? null : mode,
     });
   }
+
+  states.push({
+    device_feature_external_id: ids.feature(FEATURE_CODES.OPERATING_STATE),
+    state: toOperatingState(readLocalZoneSnapshot(status)),
+  });
 
   return states.filter((state) => state.state !== null && state.state !== undefined);
 }

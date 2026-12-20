@@ -1,12 +1,14 @@
 // -----------------------------------------------------------------------------
 // Device type: AIRZONE ZONE (az_zone).
 //
-// Exposes five features:
+// Exposes six features:
 //   - power            (air-conditioning / binary)
 //   - mode             (air-conditioning / mode, master zone only)
 //   - temperature      (air-conditioning / target-temperature)
 //   - room-temperature (temperature-sensor / decimal, read-only)
 //   - humidity         (humidity-sensor / decimal, read-only)
+//   - operating-state  (thermostat / operating-state, read-only): idle,
+//     heating or cooling, what the Gladys thermostat card lights its halo on
 // -----------------------------------------------------------------------------
 
 import {
@@ -41,6 +43,7 @@ import {
 } from './common.js';
 import { buildLocalPollStates, buildLocalSetChange, readLocalZoneSnapshot } from './zoneLocal.js';
 import { rememberZone } from '../widgets/zoneState.js';
+import { toOperatingState } from './activity.js';
 
 export const ZONE_SLUG = 'zone';
 
@@ -232,6 +235,17 @@ export function buildZoneFeatures(ids, zone) {
       category: DEVICE_FEATURE_CATEGORIES.HUMIDITY_SENSOR,
       type: DEVICE_FEATURE_TYPES.SENSOR.DECIMAL,
     },
+    {
+      name: 'Operating state',
+      external_id: ids.feature(FEATURE_CODES.OPERATING_STATE),
+      read_only: true,
+      keep_history: true,
+      has_feedback: false,
+      min: 0,
+      max: 2,
+      category: DEVICE_FEATURE_CATEGORIES.THERMOSTAT,
+      type: DEVICE_FEATURE_TYPES.THERMOSTAT.OPERATING_STATE,
+    },
   );
 
   return features;
@@ -275,6 +289,11 @@ export function buildPollStates(ids, status) {
       state: mode === undefined ? null : mode,
     });
   }
+
+  states.push({
+    device_feature_external_id: ids.feature(FEATURE_CODES.OPERATING_STATE),
+    state: toOperatingState(readZoneSnapshot(status)),
+  });
 
   return states.filter((state) => state.state !== null && state.state !== undefined);
 }

@@ -8,7 +8,10 @@
 //   Activity  Heating / Cooling / Idle / Off                     <- status
 //   Mode      Heating / Cooling / Fan / Dry / Auto
 //   Zone      On / Off
-//   [ − ]  [ + ]  [ Turn off ]  [ Mode… ]                        <- buttons
+//   [ − ]  [ + ]  [ Turn off ]  [ Mode ]                         <- buttons
+//
+// The Mode button is only shown on the master zone: it is the only one whose
+// mode can be changed (the others follow it).
 //
 // The tiles are bound to the zone's Gladys features, so they follow the
 // published states in real time. The status rows and the buttons come from the
@@ -17,20 +20,12 @@
 // -----------------------------------------------------------------------------
 
 import { AC_MODE, FEATURE_CODES, DEFAULT_TEMPERATURE_STEP } from '../constants.js';
-import { findModeMaster, getZone, patchZone, propagateMode } from './zoneState.js';
+import { ACTIVITY, computeActivity } from '../devices/activity.js';
+import { getZone, patchZone, propagateMode } from './zoneState.js';
+
+export { ACTIVITY, computeActivity };
 
 export const THERMOSTAT_WIDGET_KEY = 'thermostat';
-
-// What the zone is doing right now, like Home Assistant's hvac_action.
-export const ACTIVITY = {
-  OFF: 'off',
-  IDLE: 'idle',
-  HEATING: 'heating',
-  COOLING: 'cooling',
-  FAN: 'fan',
-  DRYING: 'drying',
-  UNKNOWN: 'unknown',
-};
 
 const TEXTS = {
   en: {
@@ -49,7 +44,7 @@ const TEXTS = {
     waiting: 'Waiting for the first reading of this zone (up to one minute).',
     noZone: 'Choose an Airzone zone in the widget settings.',
     notReady: 'This zone has not been read yet, try again in a minute.',
-    modeNotAvailable: 'The mode of this zone is set on the master zone, which is unknown.',
+    modeNotAvailable: 'The mode can only be changed on the master zone.',
     activities: {
       off: 'Off',
       idle: 'Idle',
@@ -80,7 +75,7 @@ const TEXTS = {
     waiting: 'En attente du premier relevé de cette zone (une minute au plus).',
     noZone: 'Choisissez une zone Airzone dans les réglages du widget.',
     notReady: "Cette zone n'a pas encore été relevée, réessayez dans une minute.",
-    modeNotAvailable: 'Le mode de cette zone se règle sur la zone maître, inconnue pour le moment.',
+    modeNotAvailable: 'Le mode ne se change que sur la zone maître.',
     activities: {
       off: 'Arrêtée',
       idle: 'En attente',
@@ -96,6 +91,10 @@ const TEXTS = {
     modeDone: (label) => `Mode : ${label}`,
   },
 };
+
+// Gladys requires a label on every button: a zero-width space keeps it
+// non-empty while the − / + buttons only show their icon.
+const ICON_ONLY_LABEL = '\u200B';
 
 const ACTIVITY_STYLE = {
   [ACTIVITY.OFF]: { color: 'neutral', icon: 'power' },
@@ -132,36 +131,6 @@ function textsFor(language) {
  */
 function formatNumber(value, language) {
   return Number(value).toLocaleString(language || 'en', { maximumFractionDigits: 1 });
-}
-
-/**
- * What a zone is doing, from its power, demand and mode (Home Assistant's
- * hvac_action rule). In auto mode, the room/setpoint gap tells heating from
- * cooling.
- * @param {object} zone the zone snapshot
- * @returns {string} an ACTIVITY value
- */
-export function computeActivity(zone) {
-  if (!zone.power) return ACTIVITY.OFF;
-  if (zone.demand === null || zone.demand === undefined) return ACTIVITY.UNKNOWN;
-  if (!zone.demand) return ACTIVITY.IDLE;
-  switch (zone.mode) {
-    case AC_MODE.HEATING:
-      return ACTIVITY.HEATING;
-    case AC_MODE.COOLING:
-      return ACTIVITY.COOLING;
-    case AC_MODE.FAN:
-      return ACTIVITY.FAN;
-    case AC_MODE.DRYING:
-      return ACTIVITY.DRYING;
-    case AC_MODE.AUTO:
-      if (Number.isFinite(zone.roomTemperature) && Number.isFinite(zone.setpoint)) {
-        return zone.roomTemperature < zone.setpoint ? ACTIVITY.HEATING : ACTIVITY.COOLING;
-      }
-      return ACTIVITY.UNKNOWN;
-    default:
-      return ACTIVITY.UNKNOWN;
-  }
 }
 
 /**
@@ -240,19 +209,18 @@ export function buildThermostatContent({ settings = {}, language }) {
   });
   components.push({ type: 'status', items: statusItems });
 
-  const step = formatNumber(zone.step || DEFAULT_TEMPERATURE_STEP, language);
   if (Number.isFinite(zone.setpoint)) {
     components.push(
       {
         type: 'button',
-        label: `− ${step} °`,
+        label: ICON_ONLY_LABEL,
         icon: 'minus',
         style: 'secondary',
         action: { key: 'setpoint_down' },
       },
       {
         type: 'button',
-        label: `+ ${step} °`,
+        label: ICON_ONLY_LABEL,
         icon: 'plus',
         style: 'secondary',
         action: { key: 'setpoint_up' },
@@ -267,14 +235,13 @@ export function buildThermostatContent({ settings = {}, language }) {
     action: { key: 'power' },
   });
 
-  const master = findModeMaster(zoneId);
-  const modes = master && Array.isArray(master.availableModes) ? master.availableModes : [];
+  const modes = zone.controlsMode && Array.isArray(zone.availableModes) ? zone.availableModes : [];
   if (modes.length > 0) {
     const options = modes.map((mode) => ({
       value: String(mode),
       label: { en: TEXTS.en.modes[mode], fr: TEXTS.fr.modes[mode] },
     }));
-    const current = String(master.mode);
+    const current = String(zone.mode);
     components.push({
       type: 'button',
       label: t.modeButton,
@@ -337,15 +304,14 @@ export function registerThermostatWidget(gladys, { setFeature }) {
 
     if (actionKey === 'mode') {
       const mode = Number(values?.mode);
-      const master = findModeMaster(zoneId);
-      if (!master) {
+      if (!zone.controlsMode) {
         throw new Error(t.modeNotAvailable);
       }
-      if (!Number.isInteger(mode) || !(master.availableModes || []).includes(mode)) {
+      if (!Number.isInteger(mode) || !(zone.availableModes || []).includes(mode)) {
         throw new Error(`Unsupported mode "${values?.mode}"`);
       }
-      await setFeature(master.device, FEATURE_CODES.MODE, mode);
-      propagateMode(master, mode);
+      await setFeature(zone.device, FEATURE_CODES.MODE, mode);
+      propagateMode(zone, mode);
       return {
         en: TEXTS.en.modeDone(TEXTS.en.modes[mode]),
         fr: TEXTS.fr.modeDone(TEXTS.fr.modes[mode]),
