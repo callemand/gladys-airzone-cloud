@@ -134,13 +134,13 @@ test('content fits the Gladys widget vocabulary and budget', () => {
     ],
   );
   assert.ok(master.components.some((c) => c.type === 'button' && c.action?.key === 'mode'));
-  // − / + show their icon only
+  // − / + carry the sign on their icon, the step in their label
   const steps = master.components.filter((c) => c.action?.key?.startsWith('setpoint_'));
   assert.deepEqual(
     steps.map((c) => [c.icon, c.label]),
     [
-      ['minus', '\u200B'],
-      ['plus', '\u200B'],
+      ['minus', '0,5 °C'],
+      ['plus', '0,5 °C'],
     ],
   );
   // no Mode button on a zone that is not the master one

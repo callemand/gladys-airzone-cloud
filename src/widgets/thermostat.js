@@ -92,10 +92,6 @@ const TEXTS = {
   },
 };
 
-// Gladys requires a label on every button: a zero-width space keeps it
-// non-empty while the − / + buttons only show their icon.
-const ICON_ONLY_LABEL = '\u200B';
-
 const ACTIVITY_STYLE = {
   [ACTIVITY.OFF]: { color: 'neutral', icon: 'power' },
   [ACTIVITY.IDLE]: { color: 'neutral', icon: 'pause-circle' },
@@ -210,17 +206,19 @@ export function buildThermostatContent({ settings = {}, language }) {
   components.push({ type: 'status', items: statusItems });
 
   if (Number.isFinite(zone.setpoint)) {
+    // The − / + signs are on the icons: the label only carries the step.
+    const stepLabel = `${formatNumber(zone.step || DEFAULT_TEMPERATURE_STEP, language)} °C`;
     components.push(
       {
         type: 'button',
-        label: ICON_ONLY_LABEL,
+        label: stepLabel,
         icon: 'minus',
         style: 'secondary',
         action: { key: 'setpoint_down' },
       },
       {
         type: 'button',
-        label: ICON_ONLY_LABEL,
+        label: stepLabel,
         icon: 'plus',
         style: 'secondary',
         action: { key: 'setpoint_up' },
