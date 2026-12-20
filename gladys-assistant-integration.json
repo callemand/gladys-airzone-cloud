@@ -6,11 +6,14 @@
     "en": "Control your Airzone ducted air conditioning zones through the Airzone Cloud service.",
     "fr": "Pilotez les zones de votre climatisation gainable Airzone via le service Airzone Cloud."
   },
-  "version": "1.4.0",
-  "docker_image": "ghcr.io/callemand/gladys-airzone-cloud:1.4.0",
-  "gladys_version": ">=4.62.0",
+  "version": "1.5.0",
+  "docker_image": "ghcr.io/callemand/gladys-airzone-cloud:1.5.0",
+  "gladys_version": ">=5.2.0",
   "cover_image": "https://raw.githubusercontent.com/callemand/gladys-airzone-cloud/main/cover.png",
-  "transports": ["local", "cloud"],
+  "transports": [
+    "local",
+    "cloud"
+  ],
   "config_schema": [
     {
       "key": "email",
@@ -90,6 +93,42 @@
         "fr": "Journalise le détail de chaque rafraîchissement (une ligne par appareil et par requête Airzone) dans l'onglet Journaux. Utile pour diagnostiquer un appareil qui ne remonte rien ; à laisser désactivé le reste du temps."
       },
       "default": false
+    }
+  ],
+  "widgets": [
+    {
+      "key": "thermostat",
+      "label": {
+        "en": "Airzone thermostat",
+        "fr": "Thermostat Airzone"
+      },
+      "description": {
+        "en": "Setpoint, room temperature, mode and activity (heating, cooling, idle) of one Airzone zone.",
+        "fr": "Consigne, température, mode et activité (chauffe, refroidit, en attente) d'une zone Airzone."
+      },
+      "icon": "thermometer",
+      "settings": [
+        {
+          "key": "zone",
+          "type": "select",
+          "source": "devices",
+          "required": true,
+          "label": {
+            "en": "Zone",
+            "fr": "Zone"
+          }
+        },
+        {
+          "key": "show_humidity",
+          "type": "boolean",
+          "default": true,
+          "label": {
+            "en": "Show humidity",
+            "fr": "Afficher l'humidité"
+          }
+        }
+      ],
+      "action_timeout_seconds": 30
     }
   ]
 }

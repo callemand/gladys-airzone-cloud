@@ -1,6 +1,6 @@
 {
   "name": "gladys-airzone-cloud",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "description": "Airzone Cloud external integration for Gladys Assistant: control your Airzone ducted air conditioning zones.",
   "type": "module",
@@ -17,7 +17,7 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@gladysassistant/integration-sdk": "^0.9.0"
+    "@gladysassistant/integration-sdk": "^0.16.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

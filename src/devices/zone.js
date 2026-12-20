@@ -39,7 +39,8 @@ import {
   getLocalZoneAddress,
   withFeatureSelectors,
 } from './common.js';
-import { buildLocalPollStates, buildLocalSetChange } from './zoneLocal.js';
+import { buildLocalPollStates, buildLocalSetChange, readLocalZoneSnapshot } from './zoneLocal.js';
+import { rememberZone } from '../widgets/zoneState.js';
 
 export const ZONE_SLUG = 'zone';
 
@@ -278,6 +279,42 @@ export function buildPollStates(ids, status) {
   return states.filter((state) => state.state !== null && state.state !== undefined);
 }
 
+/**
+ * Read the thermostat snapshot of a zone from a CLOUD status: everything the
+ * dashboard thermostat widget shows that Gladys features do not carry (the
+ * activity of the zone, the mode on non-master zones, the available modes).
+ * @param {object} status Airzone zone status
+ * @returns {object} the snapshot
+ */
+export function readZoneSnapshot(status) {
+  const fields = modeTemperatureFields(status);
+  const { min, max } = getTemperatureBounds(status);
+  const mode = MODES_AIRZONE_TO_GLADYS[toNumber(getParam(status, 'mode'))];
+  const available = controlsMode(status)
+    ? status.mode_available
+        .map((code) => MODES_AIRZONE_TO_GLADYS[toNumber(code)])
+        .filter((value) => value !== undefined)
+    : null;
+  // `air_active` / `rad_active`: the zone is calling for air (or for the
+  // radiant floor). Airzone sends null instead of false; absent = unknown.
+  const hasDemandField = 'air_active' in (status || {}) || 'rad_active' in (status || {});
+  return {
+    power: Boolean(getParam(status, 'power')),
+    mode: mode === undefined ? null : mode,
+    controlsMode: controlsMode(status),
+    availableModes: available,
+    demand: hasDemandField
+      ? Boolean(getParam(status, 'air_active')) || Boolean(getParam(status, 'rad_active'))
+      : null,
+    setpoint: toNumber(getTemperature(status, fields.setpoint)),
+    roomTemperature: toNumber(getTemperature(status, 'local_temp')),
+    humidity: toNumber(getParam(status, 'humidity')),
+    min,
+    max,
+    step: getTemperatureStep(status),
+  };
+}
+
 // Zones already reported as publishing no temperature (a poll runs every
 // minute: warn once, and again only if it starts working then stops).
 const temperatureWarnings = new Set();
@@ -402,6 +439,7 @@ export const zoneDevice = {
         const status = await airzoneLocal.getZoneStatus(local.systemId, local.zoneId);
         lastLocalStatus.set(device.external_id, status);
         const states = buildLocalPollStates(ids, status);
+        rememberZone(device, readLocalZoneSnapshot(status));
         warnAboutMissingRoomTemperature(device, status, states);
         logger.debug(`Polled ${device.external_id} locally -> ${states.length} states`);
         if (states.length > 0) {
@@ -421,6 +459,7 @@ export const zoneDevice = {
 
     const status = await airzone.getZoneStatus(deviceId, installationId);
     const states = buildPollStates(ids, status);
+    rememberZone(device, readZoneSnapshot(status));
     warnAboutMissingRoomTemperature(device, status, states);
     logger.debug(`Polled ${device.external_id} -> ${states.length} states`);
     if (states.length > 0) {
